@@ -1,0 +1,16 @@
+# Open-source Python projects used as the dataset (owner/repo, one per line).
+# Cloned into data/raw/ by `python -m copilot.data.collect`.
+psf/requests
+pallets/flask
+pallets/click
+pallets/jinja
+pallets/itsdangerous
+pallets/werkzeug
+encode/httpx
+tqdm/tqdm
+python-attrs/attrs
+marshmallow-code/marshmallow
+more-itertools/more-itertools
+jazzband/prettytable
+pypa/sampleproject
+pytest-dev/pluggy

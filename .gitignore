@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Downloaded dataset (re-create with python -m copilot.data.collect)
+data/raw/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
