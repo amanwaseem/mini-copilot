@@ -10,16 +10,16 @@ while parso returns a tree with error nodes instead. Error nodes are skipped
 when looking for the scope, so half-typed code gets the same scope label as
 the finished code seen in training.
 
-Completions are filtered with `is_valid`, which uses the standard library
-compiler (codeop, the incremental front end to the same parser `ast` uses)
-to reject suggestions after which the code can no longer be finished.
+Completions are filtered with `is_valid` (see copilot/syntax.py): the
+missing syntax tokens after the cursor are filled in and the result is parsed
+with `ast`, so suggestions that would make the code impossible to finish as
+valid Python are skipped in favour of the next-best candidate.
 """
 
-import codeop
-import warnings
 from collections import defaultdict
 
 from ..tokenizer import BOS, NEWLINE, detokenize
+from ..syntax import can_complete, is_valid  # noqa: F401  (re-exported)
 from .ngram import NgramModel
 
 SCOPES = {
@@ -42,6 +42,16 @@ def scope_of(node) -> str:
             return node.type
         node = node.parent
     return "file_input"
+
+
+_LEAF_CACHE: dict[str, list[tuple[str, str]]] = {}
+
+
+def training_leaves(source: str) -> list[tuple[str, str]]:
+    """`leaves` for a training file, cached so models for several n share one parse."""
+    if source not in _LEAF_CACHE:
+        _LEAF_CACHE[source] = leaves(source)
+    return _LEAF_CACHE[source]
 
 
 def leaves(source: str) -> list[tuple[str, str]]:
@@ -70,40 +80,6 @@ def scope_at_end(source: str) -> str:
     return pairs[-1][0]
 
 
-# Small endings tried to see whether half-typed code can still be finished.
-# `_` stands in for any expression.
-_CLOSERS = ["", " _", ":", " _:", ")", " _)", "]", " _]", "}", " _}",
-            " in _:", " = _", " _: _", "):", " _):", "\n    pass"]
-
-
-def _compiles(source: str) -> bool:
-    """Valid Python, or valid so far with an open bracket / block (codeop)."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        try:
-            codeop.compile_command(source, symbol="exec")
-            return True
-        except (SyntaxError, ValueError, OverflowError):
-            return False
-
-
-def can_complete(source: str) -> bool:
-    """True if some short ending turns `source` into valid Python."""
-    return any(_compiles(source + end) for end in _CLOSERS)
-
-
-def is_valid(prefix: str, completion: str) -> bool:
-    """True if `prefix + completion` can still be finished as valid Python.
-
-    If the prefix itself can't be completed (e.g. an earlier line has an
-    error, or it uses syntax from another Python version) we can't judge,
-    so every completion is accepted.
-    """
-    if not can_complete(prefix):
-        return True
-    return can_complete(prefix + completion)
-
-
 class AstModel:
     name = "ast"
 
@@ -114,7 +90,7 @@ class AstModel:
 
     def fit(self, sources: list[str]) -> "AstModel":
         for src in sources:
-            pairs = leaves(src)
+            pairs = training_leaves(src)
             tokens = [tok for _, tok in pairs]
             self.fallback.fit([tokens])
             for i, (scope, tok) in enumerate(pairs):
@@ -124,7 +100,7 @@ class AstModel:
     def _candidates(self, scope: str, history: list[str]) -> list[str]:
         # scope-specific table first, requiring at least one token of context
         if scope in self.by_scope:
-            cands = self.by_scope[scope].next_candidates(history, k=5, min_context=1)
+            cands = self.by_scope[scope].next_candidates(history, k=5, min_context=min(1, self.n - 1))
             if cands:
                 return [tok for tok, _ in cands]
         return [tok for tok, _ in self.fallback.next_candidates(history, k=5)]

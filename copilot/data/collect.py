@@ -5,9 +5,12 @@ Usage:
     python -m copilot.data.collect --search 15     # also find extra repos via the GitHub REST API
 
 Repos are shallow-cloned into data/raw/<owner>__<repo>/ (ignored by git).
+The exact commit, file count and line count of every project are recorded in
+data/sources.csv so the dataset can be documented and rebuilt.
 """
 
 import argparse
+import csv
 import os
 import subprocess
 from pathlib import Path
@@ -15,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REPO_LIST = ROOT / "data" / "repos.txt"
 RAW_DIR = ROOT / "data" / "raw"
+SOURCES_CSV = ROOT / "data" / "sources.csv"
 
 
 def read_repo_list(path: Path = REPO_LIST) -> list[str]:
@@ -54,6 +58,31 @@ def clone(full_name: str, dest_root: Path = RAW_DIR) -> Path:
     return dest
 
 
+def write_sources(repos: list[str], raw_dir: Path = RAW_DIR, out: Path = SOURCES_CSV) -> None:
+    """Record where every project came from (URL and exact commit) and its size."""
+    rows = []
+    for name in repos:
+        dest = raw_dir / name.replace("/", "__")
+        if not dest.exists():
+            continue
+        commit = subprocess.run(["git", "-C", str(dest), "rev-parse", "HEAD"],
+                                capture_output=True, text=True).stdout.strip()
+        py_files = [p for p in dest.rglob("*.py") if ".git" not in p.parts]
+        lines = 0
+        for p in py_files:
+            try:
+                lines += p.read_text(encoding="utf-8").count("\n") + 1
+            except (UnicodeDecodeError, OSError):
+                pass
+        rows.append({"project": name, "url": f"https://github.com/{name}", "commit": commit,
+                     "py_files": len(py_files), "py_lines": lines})
+    with out.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["project", "url", "commit", "py_files", "py_lines"])
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Wrote {out}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--search", type=int, default=0, help="number of extra repos to find via the GitHub API")
@@ -68,6 +97,7 @@ def main() -> None:
             clone(name)
         except subprocess.CalledProcessError as exc:
             print(f"  failed: {name} ({exc})")
+    write_sources(repos)
 
 
 if __name__ == "__main__":

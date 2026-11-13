@@ -1,0 +1,15 @@
+project,url,commit,py_files,py_lines
+psf/requests,https://github.com/psf/requests,3c7baaa05ab4aa49cc819ce3a819d260de19c157,37,12069
+pallets/flask,https://github.com/pallets/flask,49943b5a94413a530761350f04e896f76e8d620e,83,18475
+pallets/click,https://github.com/pallets/click,e38188e9e205005d5af5f9e59df51904c984586a,91,30581
+pallets/jinja,https://github.com/pallets/jinja,5ef70112a1ff19c05324ff889dd30405b1002044,60,22935
+pallets/itsdangerous,https://github.com/pallets/itsdangerous,672971d66a2ef9f85151e53283113f33d642dabd,15,1727
+pallets/werkzeug,https://github.com/pallets/werkzeug,0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f,142,37660
+encode/httpx,https://github.com/encode/httpx,b5addb64f0161ff6bfe94c124ef76f6a1fba5254,60,17813
+tqdm/tqdm,https://github.com/tqdm/tqdm,9cf5a12b1f955468a17f0ba3c59092b23e4258ac,68,9096
+python-attrs/attrs,https://github.com/python-attrs/attrs,7d631343d6bd70dad648c6c7a6d6cd7f2d585b91,56,21082
+marshmallow-code/marshmallow,https://github.com/marshmallow-code/marshmallow,777ff66039fd939fc509226a33586bc3209df301,38,15746
+more-itertools/more-itertools,https://github.com/more-itertools/more-itertools,ceafee8ce96f4bc1eb74c528bc247c91d648a0bb,7,16825
+jazzband/prettytable,https://github.com/jazzband/prettytable,d0f528b05769519fa7b86d190c30bb5a457ea344,15,8017
+pypa/sampleproject,https://github.com/pypa/sampleproject,621e4974ca25ce531773def586ba3ed8e736b3fc,5,82
+pytest-dev/pluggy,https://github.com/pytest-dev/pluggy,9d5cfafe1a476be5376449e653970733955533f2,36,7356
