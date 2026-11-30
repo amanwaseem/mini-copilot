@@ -28,6 +28,6 @@ Aman Ullah Waseem
 | 9 | Nov 2 to 6 | Repo set up; dataset download script and source record; 70/30 split; letter and word n-gram models with Laplace smoothing | Done |
 | 10 | Nov 9 to 13 (reading week) | AST model with parso; truncation experiment; filling in missing syntax and syntax compliance check; evaluation script for n = 1 to 10; unit tests | Done |
 | 11 | Nov 16 to 20 | Full evaluation runs (letter, word and AST, n = 1 to 10); tables and charts; interpret results and pick the best model (word n-gram, n = 8) | Done |
-| 12 | Nov 23 to 27 | Best model in the editor; swap in a second model (Model menu, AST model); document the coding experience with both (which is better and why, what is missing) | Editor done; coding sessions in `docs/coding_experience.md` to do |
+| 12 | Nov 23 to 27 | Best model in the editor; swap in a second model (Model menu, AST model); document the coding experience with both (which is better and why, what is missing) | Done (`docs/coding_experience.md`: word model better to code with) |
 | 13 | Nov 30 to Dec 4 | Presentation video: editor demo with both models and evaluation results | |
 | 14 | Dec 7 to 11 | Final report (setup, results, editor experience); README and code cleanup; submit | |
