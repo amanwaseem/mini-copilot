@@ -94,3 +94,38 @@ def test_models_accept_n_1_to_10():
     for n in (1, 10):
         assert LetterModel(n=n).fit(CORPUS).complete("imp") is not None
         assert WordModel(n=n).fit(CORPUS).complete_tokens("import ") is not None
+
+
+@pytest.mark.skipif(importlib.util.find_spec("parso") is None, reason="parso not installed")
+def test_ast_completions_never_break_a_completable_prefix():
+    from copilot.evaluate import sample_positions
+    from copilot.models import AstModel
+    from copilot.syntax import checkable, is_valid
+    from copilot.tokenizer import detokenize, join_completion
+
+    source = "\n".join(CORPUS)
+    for n in (2, 4):
+        model = AstModel(n=n).fit(CORPUS)
+        for prefix, _ in sample_positions([source], 40, seed=n, unit="token"):
+            text = join_completion(prefix, detokenize(model.complete_tokens(prefix)), word_level=True)
+            assert not checkable(prefix) or is_valid(prefix, text), (prefix, text)
+
+
+@pytest.mark.skipif(importlib.util.find_spec("parso") is None, reason="parso not installed")
+def test_ast_checks_the_displayed_text_not_the_raw_token():
+    from copilot.models import AstModel
+
+    # after `print(x` the training data says a string comes next: `x <STR>` would
+    # parse as a comparison, but the inserted text `x ""` is a syntax error
+    model = AstModel(n=3).fit(["print(x 'a')\n"] * 5 + ["print(x)\n"])
+    assert model.complete_tokens("print(x")[:1] == [")"]
+
+
+@pytest.mark.skipif(importlib.util.find_spec("parso") is None, reason="parso not installed")
+def test_ast_stops_when_every_candidate_is_invalid():
+    from copilot.models import AstModel
+
+    # the only continuation ever seen after `= x` is `)`, which is invalid here
+    model = AstModel(n=2).fit(["f(y = x)\n"])
+    assert model.complete_tokens("y = x") == []
+    assert model.complete_tokens("y = x", check_valid=False)[:1] == [")"]
