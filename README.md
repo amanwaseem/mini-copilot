@@ -35,6 +35,7 @@ copilot/
   evaluate.py         accuracy, edit distance and syntax compliance for each model and n, plus charts
   editor.py           tkinter editor with live suggestions and a Model menu
   editor_log.py       log and summarize suggestions shown / accepted / dismissed
+  editor_replay.py    scripted coding session: types the same tasks into the editor with each model
 data/repos.txt        the open-source projects used as the dataset
 data/sources.csv      exact commit, file count and line count of every project
 docs/                 project plan and coding experience with the editor
@@ -90,6 +91,8 @@ Type Python code and a grey suggestion appears after a short pause. Press **Tab*
 python -m copilot.editor --compare ast --log results/editor_log.csv
 python -m copilot.editor_log results/editor_log.csv   # shown / accepted / dismissed per model
 ```
+
+The coding session in [docs/coding_experience.md](docs/coding_experience.md) is scripted, so it can be repeated exactly: `python -m copilot.editor_replay --screenshots docs/img` types the same three tasks into the editor with the word and AST models and logs every suggestion.
 
 **Run the tests:**
 
@@ -175,7 +178,7 @@ This metric also found a bug. Before the fix in [#9](https://github.com/amanwase
 - The letter model has the highest raw accuracy (0.63 at n = 10), but it solves an easier task: finishing the current word, not predicting what comes next. So it isn't the best *code completion* model.
 - `best_settings` picks the n with the highest accuracy, which is n = 8 for the word model. n = 5 to 10 are within noise of it.
 
-**The AST model (n = 4)** is the second model in the editor. It answers the obvious question about the best model: is it worth giving up about 8 points of accuracy so that no suggestion ever breaks the syntax? What coding with each one is like is documented in [docs/coding_experience.md](docs/coding_experience.md).
+**The AST model (n = 4)** is the second model in the editor. It answers the obvious question about the best model: is it worth giving up about 8 points of accuracy so that no suggestion ever breaks the syntax? In a coding session with both ([docs/coding_experience.md](docs/coding_experience.md)) the answer was no: the word model's first token was right 20% of the time against 7%, and its broken suggestions cost nothing because a suggestion is only inserted when Tab is pressed.
 
 ## Libraries
 
