@@ -11,10 +11,11 @@ suggestion is logged like a manual session, so the same summary applies:
     python -m copilot.editor_log results/editor_session_log.csv
 
 On top of the log, the session reports per model: how many suggestions came
-mid-word (cursor right after a letter, digit or `_`), how often the first token
-of a suggestion made at a token boundary was right, how many suggestions break
-the syntax, keystrokes saved, and the time per suggestion. With --screenshots
-(macOS) the editor window, and only that window, is captured once per model.
+mid-word (halfway through typing a name), how often the first token of a
+suggestion made between tokens was right (including its line and indentation),
+how many suggestions break the syntax, keystrokes saved, and the time the editor
+takes per key. With --screenshots (macOS) the editor window, and only that
+window, is captured once per model, as DIR/<model>_model.png.
 """
 
 import argparse
@@ -28,7 +29,7 @@ from pathlib import Path
 from .editor import MODELS, Editor, ModelCache, best_n
 from .editor_log import SuggestionLog
 from .syntax import is_valid
-from .tokenizer import word_tokens
+from .tokenizer import DEDENT, INDENT, NEWLINE, word_tokens
 
 TASKS = [
     '''import json
@@ -64,14 +65,41 @@ def summarize(items):
 SCRIPT = "".join(TASKS)
 
 
-def first_token_right(suggestion: str, rest: str) -> bool:
-    """Is the first token of `suggestion` the next token in `rest`?"""
-    a, b = word_tokens(suggestion.lstrip()), word_tokens(rest.lstrip())
-    return bool(a and b and a[0] == b[0])
+_LAYOUT = (NEWLINE, INDENT, DEDENT)
 
 
-def mid_word(prefix: str) -> bool:
-    return bool(prefix) and (prefix[-1].isalnum() or prefix[-1] == "_")
+def _next_token(prefix: str, text: str, start: int) -> list[str]:
+    """The first real token after `prefix` in `prefix + text`, with the
+    line-break and indentation tokens before it."""
+    out = []
+    for tok in word_tokens(prefix + text, collapse_literals=False)[start:]:
+        out.append(tok)
+        if tok not in _LAYOUT:
+            return out
+    return []
+
+
+def first_token_right(prefix: str, suggestion: str, rest: str) -> bool:
+    """Is the first token of `suggestion` the next token the script types?
+
+    The token has to be the same literal (a `0` is not a `1`) and come on the
+    same line with the same indentation (a `def` at column 0 is not the
+    indented `def` of the next method).
+    """
+    base = word_tokens(prefix, collapse_literals=False)
+    while base and base[-1] == DEDENT:  # tokenize closes open blocks at the end of the text
+        base.pop()
+    want = _next_token(prefix, suggestion, len(base))
+    return bool(want) and want == _next_token(prefix, rest, len(base))
+
+
+def _word_char(ch: str) -> bool:
+    return ch.isalnum() or ch == "_"
+
+
+def mid_word(prefix: str, rest: str) -> bool:
+    """Is the cursor halfway through a name or number (`def lo|ad_config`)?"""
+    return bool(prefix and rest) and _word_char(prefix[-1]) and _word_char(rest[0])
 
 
 def replay(editor: Editor, root: tk.Misc, script: str = SCRIPT, on_suggestion=None) -> dict:
@@ -83,7 +111,7 @@ def replay(editor: Editor, root: tk.Misc, script: str = SCRIPT, on_suggestion=No
     """
     editor.clear_ghost()
     editor.text.delete("1.0", "end")
-    events, keys, i, seconds = [], 0, 0, []
+    events, keys, i, seconds = [], 0, 0, []  # seconds: time the editor took per key
     while i < len(script):
         editor.clear_ghost()  # typing over a suggestion dismisses it
         editor.text.insert("insert", script[i])
@@ -99,9 +127,10 @@ def replay(editor: Editor, root: tk.Misc, script: str = SCRIPT, on_suggestion=No
         if not suggestion:
             continue
         rest = script[i:]
+        inside = mid_word(prefix, rest)
         event = {"pos": i, "prefix_tail": prefix[-40:], "suggestion": suggestion,
-                 "accepted": rest.startswith(suggestion), "mid_word": mid_word(prefix),
-                 "first_token_right": not mid_word(prefix) and first_token_right(suggestion, rest),
+                 "accepted": rest.startswith(suggestion), "mid_word": inside,
+                 "first_token_right": not inside and first_token_right(prefix, suggestion, rest),
                  "syntax_ok": is_valid(prefix, suggestion)}
         events.append(event)
         if on_suggestion and on_suggestion(event):
@@ -140,7 +169,7 @@ def format_stats(sessions: list[dict]) -> str:
     def pct(a, b):
         return f"{a / b:.0%}" if b else "-"
     lines = ["| Model | n | Shown | Mid-word | First token right (at token start) | Exactly right "
-             "| Breaks syntax | Keys typed | Time per suggestion |",
+             "| Breaks syntax | Keys typed | Time per key |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for s in sessions:
         lines.append(
@@ -156,11 +185,22 @@ def capture_window(root: tk.Misc, path: Path) -> bool:
     """Screenshot of the editor window's rectangle only (macOS `screencapture`)."""
     root.update()
     x, y, w, h = root.winfo_rootx(), root.winfo_rooty(), root.winfo_width(), root.winfo_height()
-    title_bar = 28
-    rect = f"{x},{max(y - title_bar, 0)},{w},{h + title_bar}"
+    top = max(y - 28, 0)  # include the title bar (about 28 px) if it is on screen
+    rect = f"{x},{top},{w},{h + (y - top)}"
     path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["screencapture", "-x", "-R", rect, str(path)], check=False)
-    return path.exists()
+    path.unlink(missing_ok=True)  # never mistake an old image for a new one
+    res = subprocess.run(["screencapture", "-x", "-R", rect, str(path)], capture_output=True, text=True)
+    return res.returncode == 0 and path.exists()
+
+
+def dump_sessions(sessions: list[dict]) -> str:
+    """JSON with one line per suggestion, so the file stays readable and diffable."""
+    parts = []
+    for s in sessions:
+        head = json.dumps({k: v for k, v in s.items() if k != "events"})[:-1]
+        events = ",\n".join("  " + json.dumps(e) for e in s["events"])
+        parts.append(f'{head}, "events": [\n{events}\n ]}}')
+    return "[\n" + ",\n".join(parts) + "\n]\n"
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -170,11 +210,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, default=Path("results/editor_session.json"),
                         help="every suggestion with its outcome, as JSON")
     parser.add_argument("--screenshots", type=Path, metavar="DIR",
-                        help="save one screenshot per model (macOS only)")
+                        help="save one screenshot per model as DIR/<model>_model.png (macOS only)")
+    parser.add_argument("--force", action="store_true", help="overwrite an existing --log file")
     args = parser.parse_args(argv)
-
+    if args.screenshots and sys.platform != "darwin":
+        parser.error("--screenshots uses macOS screencapture and only works on macOS")
     if args.log.exists():
-        args.log.unlink()  # one session per log
+        if not args.force:
+            parser.error(f"{args.log} already exists; pass --force to replace it (one session per log)")
+        args.log.unlink()
     settings = best_n()
     cache = ModelCache()
     for name in args.models:
@@ -188,12 +232,13 @@ def main(argv: list[str] | None = None) -> None:
     root.update()
     time.sleep(1)
     sessions = []
-    for index, name in enumerate(args.models):
+    missing = []
+    for name in args.models:
         editor.switch_model(name)
         shot = None
-        if args.screenshots and sys.platform == "darwin":
-            names = ["best_model.png", "second_model.png"]
-            path = args.screenshots / (names[index] if index < len(names) else f"{name}_model.png")
+        if args.screenshots:
+            path = args.screenshots / f"{name}_model.png"
+            path.unlink(missing_ok=True)
 
             def shot(event, path=path, after=len(TASKS[0]) + 60):
                 # a suggestion in task 2 whose first token is right, so the picture is typical
@@ -203,11 +248,16 @@ def main(argv: list[str] | None = None) -> None:
                     return capture_window(root, path)
                 return False
         sessions.append(replay(editor, root, on_suggestion=shot))
+        if args.screenshots and not path.exists():
+            missing.append(path)
     root.destroy()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(sessions, indent=1))
+    args.out.write_text(dump_sessions(sessions))
     print(format_stats(sessions))
+    for path in missing:
+        print(f"warning: no screenshot saved for {path} (no matching suggestion, or the "
+              "terminal lacks Screen Recording permission)", file=sys.stderr)
 
 
 if __name__ == "__main__":

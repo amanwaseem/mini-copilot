@@ -13,3 +13,6 @@ data/raw/
 .vscode/
 .idea/
 .DS_Store
+
+# Suggestion logs from editor sessions (re-create with the editor or copilot.editor_replay)
+results/*_log.csv

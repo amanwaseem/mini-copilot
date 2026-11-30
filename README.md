@@ -178,7 +178,7 @@ This metric also found a bug. Before the fix in [#9](https://github.com/amanwase
 - The letter model has the highest raw accuracy (0.63 at n = 10), but it solves an easier task: finishing the current word, not predicting what comes next. So it isn't the best *code completion* model.
 - `best_settings` picks the n with the highest accuracy, which is n = 8 for the word model. n = 5 to 10 are within noise of it.
 
-**The AST model (n = 4)** is the second model in the editor. It answers the obvious question about the best model: is it worth giving up about 8 points of accuracy so that no suggestion ever breaks the syntax? In a coding session with both ([docs/coding_experience.md](docs/coding_experience.md)) the answer was no: the word model's first token was right 20% of the time against 7%, and its broken suggestions cost nothing because a suggestion is only inserted when Tab is pressed.
+**The AST model (n = 4)** is the second model in the editor. It answers the obvious question about the best model: is it worth giving up about 8 points of accuracy so that no suggestion ever breaks the syntax? In a coding session with both ([docs/coding_experience.md](docs/coding_experience.md)) the answer was no: the word model's first token was right 29% of the time against 18%, and its broken suggestions cost nothing because a suggestion is only inserted when Tab is pressed.
 
 ## Libraries
 
