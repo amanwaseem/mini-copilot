@@ -17,7 +17,7 @@ Aman Ullah Waseem
 | Accuracy and edit distance metrics | `copilot/evaluate.py` |
 | Results for each n and for the AST model | `results/results.csv` and charts |
 | Best model in a text editor | `copilot/editor.py` |
-| Swap in a second model and compare | `python -m copilot.editor --model <name> --n <n>` |
+| Swap in a second model and compare | Model menu in `copilot/editor.py`; `--compare` and `--log`; `docs/coding_experience.md` |
 | Report on setup, results and editor experience | final report (Week 14) |
 
 ## Timeline
@@ -27,7 +27,7 @@ Aman Ullah Waseem
 | 8 | Oct 26 to 30 | Scope and design: Python as the language, choose 10+ GitHub projects, design tokenizer, models and evaluation | Done |
 | 9 | Nov 2 to 6 | Repo set up; dataset download script and source record; 70/30 split; letter and word n-gram models with Laplace smoothing | Done |
 | 10 | Nov 9 to 13 (reading week) | AST model with parso; truncation experiment; filling in missing syntax and syntax compliance check; evaluation script for n = 1 to 10; unit tests | Done |
-| 11 | Nov 16 to 20 | Full evaluation runs (letter and word n = 1 to 10, AST); tables and charts; interpret results and pick the best model | Next |
-| 12 | Nov 23 to 27 | Best model in the editor; swap in a second model; document the coding experience with both (which is better and why, what is missing) | |
+| 11 | Nov 16 to 20 | Full evaluation runs (letter, word and AST, n = 1 to 10); tables and charts; interpret results and pick the best model (word n-gram, n = 8) | Done |
+| 12 | Nov 23 to 27 | Best model in the editor; swap in a second model (Model menu, AST model); document the coding experience with both (which is better and why, what is missing) | Editor done; coding sessions in `docs/coding_experience.md` to do |
 | 13 | Nov 30 to Dec 4 | Presentation video: editor demo with both models and evaluation results | |
 | 14 | Dec 7 to 11 | Final report (setup, results, editor experience); README and code cleanup; submit | |

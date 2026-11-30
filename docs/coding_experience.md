@@ -10,9 +10,9 @@ The offline metrics (README, Results) say which model predicts held-out code bes
 |---|---|---|
 | Model | **word** (token n-gram) | **ast** (syntax-aware token n-gram) |
 | n | 8 | 4 |
-| Why this one | highest accuracy in the evaluation | its filter guarantees 100% syntax compliance; tests whether that is worth about 7 points of accuracy |
+| Why this one | highest accuracy in the evaluation | its filter guarantees 100% syntax compliance; tests whether that is worth about 8 points of accuracy |
 
-Both models are trained on the 8 training projects (144,975 lines, see the README, Dataset section). Start the session with both models loaded and logging on:
+Both models are trained on the 8 training projects (145,478 lines, see the README, Method section). Start the session with both models loaded and logging on:
 
 ```bash
 python -m copilot.editor --model word --compare ast --log results/editor_log.csv
