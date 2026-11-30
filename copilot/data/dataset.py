@@ -46,7 +46,8 @@ def _lines(source: str) -> int:
 def python_files(project_dir: Path) -> list[str]:
     sources = []
     for path in sorted(project_dir.rglob("*.py")):
-        if any(part in SKIP_DIRS for part in path.parts):
+        # only folders inside the project count: a parent folder called `build` must not hide it
+        if any(part in SKIP_DIRS for part in path.relative_to(project_dir).parts):
             continue
         if path.stat().st_size > MAX_FILE_BYTES:
             continue
@@ -86,6 +87,10 @@ def load_dataset(raw_dir: Path = RAW_DIR, test_fraction: float = 0.3, seed: int 
     if len(projects) < 2:
         raise FileNotFoundError(f"Need at least 2 projects in {raw_dir}. Run `python -m copilot.data.collect` first.")
     files = {proj.name: python_files(proj) for proj in projects}
+    # a failed or partial clone has no usable code: leave it out of the split
+    files = {name: srcs for name, srcs in files.items() if srcs}
+    if len(files) < 2:
+        raise ValueError(f"Need at least 2 projects with Python code in {raw_dir}, found {len(files)}.")
     sizes = {name: sum(_lines(s) for s in srcs) for name, srcs in files.items()}
     test = split_projects(sizes, test_fraction, seed)
     ds = Dataset()
