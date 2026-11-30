@@ -13,12 +13,13 @@ the finished code seen in training.
 Completions are filtered with `is_valid` (see copilot/syntax.py): the
 missing syntax tokens after the cursor are filled in and the result is parsed
 with `ast`, so suggestions that would make the code impossible to finish as
-valid Python are skipped in favour of the next-best candidate.
+valid Python are skipped in favour of the next-best candidate. If no
+candidate keeps the code valid, the completion stops there.
 """
 
 from collections import defaultdict
 
-from ..tokenizer import BOS, NEWLINE, detokenize
+from ..tokenizer import BOS, NEWLINE, detokenize, join_completion
 from ..syntax import can_complete, is_valid  # noqa: F401  (re-exported)
 from .ngram import NgramModel
 
@@ -108,22 +109,27 @@ class AstModel:
     def complete_tokens(self, prefix: str, max_tokens: int = 6, check_valid: bool = True) -> list[str]:
         history = [tok for _, tok in leaves(prefix)]
         scope = scope_at_end(prefix)
+        # if the prefix is already broken, no candidate can be judged: don't filter
+        check_valid = check_valid and can_complete(prefix)
         out: list[str] = []
         for _ in range(max_tokens):
             cands = self._candidates(scope, history)
             if not cands:
                 break
-            choice = cands[0]
             if check_valid:
-                for tok in cands:
-                    if tok == NEWLINE or is_valid(prefix + " " + detokenize(out), " " + tok):
-                        choice = tok
-                        break
+                # check the text that will actually be inserted (<STR> shows as "")
+                choice = next((tok for tok in cands if tok == NEWLINE or can_complete(
+                    prefix + join_completion(prefix, detokenize(out + [tok]), word_level=True))), None)
+                if choice is None:  # every candidate would break the syntax: stop here
+                    break
+            else:
+                choice = cands[0]
             if choice == NEWLINE:
                 break
             out.append(choice)
             history.append(choice)
-            scope = scope_at_end(prefix + " " + detokenize(out))
+            # the scope of the text that is actually inserted (no space after `.`)
+            scope = scope_at_end(prefix + join_completion(prefix, detokenize(out), word_level=True))
         return out
 
     def complete(self, prefix: str, max_tokens: int = 6) -> str:
