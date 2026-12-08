@@ -18,7 +18,7 @@ Aman Ullah Waseem
 | Results for each n and for the AST model | `results/results.csv` and charts |
 | Best model in a text editor | `copilot/editor.py` |
 | Swap in a second model and compare | Model menu in `copilot/editor.py`; `--compare` and `--log`; `docs/coding_experience.md` |
-| Report on setup, results and editor experience | final report (Week 14) |
+| Report on setup, results and editor experience | `docs/report.md` |
 
 ## Timeline
 
@@ -29,5 +29,5 @@ Aman Ullah Waseem
 | 10 | Nov 9 to 13 (reading week) | AST model with parso; truncation experiment; filling in missing syntax and syntax compliance check; evaluation script for n = 1 to 10; unit tests | Done |
 | 11 | Nov 16 to 20 | Full evaluation runs (letter, word and AST, n = 1 to 10); tables and charts; interpret results and pick the best model (word n-gram, n = 8) | Done |
 | 12 | Nov 23 to 27 | Best model in the editor; swap in a second model (Model menu, AST model); document the coding experience with both (which is better and why, what is missing) | Done (`docs/coding_experience.md`: word model better to code with) |
-| 13 | Nov 30 to Dec 4 | Presentation video: editor demo with both models and evaluation results | |
-| 14 | Dec 7 to 11 | Final report (setup, results, editor experience); README and code cleanup; submit | |
+| 13 | Nov 30 to Dec 4 | Presentation video: editor demo with both models and evaluation results | Done (submitted separately, not part of the repo) |
+| 14 | Dec 7 to 11 | Final report (setup, results, editor experience); README and code cleanup; submit | Done (`docs/report.md`; README: project status, testing, known issues) |

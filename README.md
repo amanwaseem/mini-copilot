@@ -1,10 +1,20 @@
 # Mini Co-Pilot for Coding
 
+[![tests](https://github.com/amanwaseem/mini-copilot/actions/workflows/tests.yml/badge.svg)](https://github.com/amanwaseem/mini-copilot/actions/workflows/tests.yml)
+
 A small code completion tool for Python built from n-gram language models. It learns from real open-source projects and suggests how to finish the code you are typing, live, inside a simple text editor.
 
 COSC 329 (Learning Analytics) term project, UBC Okanagan, Winter 2026 Term 1.
 Project Option 1 (Mini-Copilot), 1-person option.
 Author: Aman Ullah Waseem
+
+- **Repository:** https://github.com/amanwaseem/mini-copilot
+- **Final report:** [docs/report.md](docs/report.md) (setup, results, discussion, editor experience)
+- **Project plan:** [docs/plan.md](docs/plan.md) · **Coding experience:** [docs/coding_experience.md](docs/coding_experience.md)
+
+## Contents
+
+[What it does](#what-it-does) · [Project status](#project-status) · [Repository layout](#repository-layout) · [Setup](#setup) · [Usage](#usage) · [Testing](#testing) · [Method](#method) · [Results](#results) · [Known issues and limitations](#known-issues-and-limitations) · [Libraries](#libraries)
 
 ## What it does
 
@@ -17,6 +27,25 @@ Three models predict what comes next at the cursor:
 | AST n-gram | tokens labelled with their syntax node | like the word model, but conditioned on the enclosing syntax node from the abstract syntax tree (function def, import, argument list) and filtered so suggestions stay syntax compliant |
 
 All models use Laplace smoothing so tokens never seen in training still get a non-zero probability, and back off to shorter contexts when a context was never seen. The letter and word models are evaluated for every **n from 1 to 10**, and the AST model alongside them, on held-out projects with two metrics: **accuracy** and **edit distance** between the suggested completion and the code that was actually written. Syntax compliance of each suggestion is reported as a third check.
+
+## Project status
+
+**Complete.** Every feature in the original [project plan](docs/plan.md) is implemented, tested and demonstrated. All 139 unit tests pass locally; GitHub Actions runs them on every push (130 pass there and the 9 that need a display window are skipped). There are no open bugs; the one bug found during the project is fixed (see [Known issues and limitations](#known-issues-and-limitations)).
+
+| # | Feature from the plan | Status | Code | Tests | Demonstrated in |
+|---|---|---|---|---|---|
+| 1 | 10+ projects in one language, sources documented | Done (14 Python projects) | `copilot/data/collect.py`, `data/repos.txt`, `data/sources.csv` | — (downloads from GitHub) | [Method](#method), `data/sources.csv` |
+| 2 | 70% training / 30% testing split | Done (69% / 31% by lines, split by project) | `copilot/data/dataset.py` | `test_dataset.py`, `test_models.py` | [Method](#method) |
+| 3 | Smoothing for unseen words | Done (Laplace + backoff) | `copilot/models/ngram.py` | `test_models.py` | [Method](#method) |
+| 4 | Letter n-gram model, n = 1 to 10 | Done | `copilot/models/letter_model.py` | `test_models.py`, `test_evaluate.py` | [Results](#results) |
+| 5 | Word n-gram model, n = 1 to 10 | Done | `copilot/models/word_model.py`, `copilot/tokenizer.py` | `test_models.py`, `test_evaluate.py` | [Results](#results) |
+| 6 | AST model of the language | Done (parso scopes, n = 1 to 10) | `copilot/models/ast_model.py` | `test_models.py`, `test_evaluate.py` | [Results](#results) |
+| 7 | Truncate test files, error-tolerant parser, fill in missing syntax, check syntax compliance | Done | `copilot/evaluate.py`, `copilot/syntax.py` | `test_syntax.py`, `test_evaluate.py` | [Results](#results) (syntax column) |
+| 8 | Accuracy and edit distance metrics | Done | `copilot/evaluate.py` | `test_models.py`, `test_syntax.py` | [Results](#results), `results/` |
+| 9 | Results for every n and the AST model; pick the best model | Done (word, n = 8) | `copilot/evaluate.py` → `results/` | `test_evaluate.py` | [Results](#results), [Best model](#best-model) |
+| 10 | Best model in a text editor | Done | `copilot/editor.py` | `test_editor_gui.py` | [Usage](#usage), [coding experience](docs/coding_experience.md) |
+| 11 | Swap in a second model and compare | Done (AST, n = 4) | `copilot/editor.py`, `copilot/editor_log.py`, `copilot/editor_replay.py` | `test_editor_log.py`, `test_editor_replay.py`, `test_editor_gui.py` | [coding experience](docs/coding_experience.md) |
+| 12 | Report on setup, results and editor experience | Done | — | — | [docs/report.md](docs/report.md) |
 
 ## Repository layout
 
@@ -38,10 +67,21 @@ copilot/
   editor_replay.py    scripted coding session: types the same tasks into the editor with each model
 data/repos.txt        the open-source projects used as the dataset
 data/sources.csv      exact commit, file count and line count of every project
-docs/                 project plan and coding experience with the editor
-results/              evaluation tables, best n per model and charts
-tests/                unit tests
+docs/
+  report.md           final report
+  plan.md             project plan, requirements and timeline
+  coding_experience.md  coding session with the word and AST models in the editor
+  img/                editor screenshots used in the report
+results/
+  results.csv         every model and n: accuracy, edit distance, syntax validity
+  best_settings.csv   best n per model (read by the editor)
+  *.png               one chart per metric
+  editor_session.json every suggestion from the scripted coding session
+tests/                unit tests (see Testing)
+.github/workflows/    runs the tests on every push and pull request
 ```
+
+The table in [Project status](#project-status) maps each feature of the plan to these files.
 
 ## Setup
 
@@ -94,15 +134,36 @@ python -m copilot.editor_log results/editor_log.csv   # shown / accepted / dismi
 
 The coding session in [docs/coding_experience.md](docs/coding_experience.md) is scripted, so it can be repeated exactly: `python -m copilot.editor_replay --screenshots docs/img` types the same three tasks into the editor with the word and AST models and logs every suggestion.
 
-**Run the tests:**
+## Testing
 
-```bash
-python -m pytest
-```
+The project is tested at three levels, each with its own pass criterion.
+
+| Level | What is checked | Pass criterion | Data | How to run |
+|---|---|---|---|---|
+| **Unit tests** (139) | every module: tokenizer, n-gram counting, smoothing and backoff, the three models, the 70/30 split, syntax fill-in and compliance check, sampling of cursor positions, metrics, best-n selection, editor key handling, model switching and logging | all tests pass (`pytest` exit code 0) locally, and on [GitHub Actions](https://github.com/amanwaseem/mini-copilot/actions/workflows/tests.yml) for every push and PR | small in-memory corpora in [`tests/conftest.py`](tests/conftest.py) and inside each test, plus `tmp_path` files; no download needed | `python -m pytest -v` |
+| **Model evaluation** | how well each model (letter, word, AST; n = 1 to 10) predicts code from projects it never saw | reported, not pass/fail: **accuracy** (first predicted token or character correct), **edit distance** (Levenshtein, lower is better) and **syntax validity** (share of suggestions after which the file can still be finished as valid Python) | the 6 held-out test projects in [`data/sources.csv`](data/sources.csv) (exact commits), 500 cursor positions per model; downloaded with `python -m copilot.data.collect` | `python -m copilot.evaluate --ast-n 1 2 3 4 5 6 7 8 9 10` → [`results/results.csv`](results/results.csv) |
+| **Editor session** | the best and second model inside the real editor | reported: suggestions shown / accepted / dismissed, first token right, suggestions that break syntax, time per key | the scripted coding tasks in [`copilot/editor_replay.py`](copilot/editor_replay.py); every suggestion in [`results/editor_session.json`](results/editor_session.json) | `python -m copilot.editor_replay` |
+
+The evaluation and the editor session are deterministic (fixed seeds and a fixed script), so rerunning them reproduces the numbers in [Results](#results) and in [docs/coding_experience.md](docs/coding_experience.md).
+
+Unit tests by file:
+
+| File | Test cases | Covers |
+|---|---:|---|
+| [`test_models.py`](tests/test_models.py) | 14 | tokenizer on complete and incomplete code; n-gram counts, Laplace probabilities and backoff; letter and word completions; edit distance; AST model filter never breaks a completable prefix; split is about 70/30; all models work for n = 1 to 10 |
+| [`test_syntax.py`](tests/test_syntax.py) | 23 | filling in missing syntax after the cursor; rejecting broken code; cuts inside strings are not judged; syntax validity counting |
+| [`test_evaluate.py`](tests/test_evaluate.py) | 16 | n = 1 to 10 by default; best n per model (ties broken by edit distance); CSVs and three charts written; AST at n = 1 is a unigram per scope; cursor positions skip strings and comments |
+| [`test_dataset.py`](tests/test_dataset.py) | 37 | split is deterministic, by project, never empty; virtual environments and projects without code are skipped |
+| [`test_editor_log.py`](tests/test_editor_log.py) | 22 | suggestion log format; acceptance rate per model; reading best n; model specs; each model trained only once |
+| [`test_editor_replay.py`](tests/test_editor_replay.py) | 20 | first-token and mid-word classification; session statistics; the coding script is valid Python; the replay types the whole script and logs every suggestion |
+| [`test_editor_gui.py`](tests/test_editor_gui.py) | 7 | Tab accepts, typing dismisses, modifier keys keep the suggestion; switching models from the menu; suggestions still visible at exit are logged |
+
+Many tests are parametrized over several inputs, so the 71 test functions run as 139 test cases. The 9 tests that open a real tkinter window (all of `test_editor_gui.py` and two replay tests) are skipped automatically where no display is available, as on GitHub Actions; run them locally to cover the editor.
 
 ## Method
 
 - **Dataset:** 14 open-source Python projects from GitHub, listed with their exact commits in `data/sources.csv`. The code is split **70% training / 30% testing** (measured in lines of code), and the split is **by project**, so the models are tested on code from projects they never saw.
+- **Training:** there is no gradient training. Training a model means one pass over the 503 training files that counts how often each symbol follows each context of length 0 to n−1 (`NgramModel.fit`). The AST model keeps one such table per syntax scope plus a scope-free fallback. Training takes from a few seconds (word, AST) to about 20 seconds (letter, n = 10) on a laptop, and happens automatically when the evaluation or the editor starts.
 - **Smoothing:** the dataset is small, so many contexts and tokens in the test set never appear in training. Laplace (add-one) smoothing gives every unseen token a small non-zero probability, and the models back off to shorter contexts when the full context is unseen.
 - **Tokenization:** the standard `tokenize` module splits code into names, keywords and operators. String and number literals are collapsed to `<STR>` and `<NUM>` to keep the vocabulary small; newlines and indentation become special tokens.
 - **Prediction experiment:** each sample takes a **full test file and truncates it** at a random cursor position, which becomes the word prediction context; the code that actually followed is the target. Cursor positions are only placed in code, never inside a string, docstring or comment, where the model would be predicting prose (and an open string or comment would make any prediction look syntax compliant).
@@ -179,6 +240,28 @@ This metric also found a bug. Before the fix in [#9](https://github.com/amanwase
 - `best_settings` picks the n with the highest accuracy, which is n = 8 for the word model. n = 5 to 10 are within noise of it.
 
 **The AST model (n = 4)** is the second model in the editor. It answers the obvious question about the best model: is it worth giving up about 8 points of accuracy so that no suggestion ever breaks the syntax? In a coding session with both ([docs/coding_experience.md](docs/coding_experience.md)) the answer was no: the word model's first token was right 29% of the time against 18%, and its broken suggestions cost nothing because a suggestion is only inserted when Tab is pressed.
+
+### How the results could be improved
+
+The full discussion is in the [report](docs/report.md#7-discussion). In short:
+- **Better smoothing.** Laplace smoothing never changes *which* token is suggested, because adding one to every count keeps the ranking the same. Interpolated **Kneser-Ney** smoothing, which mixes the evidence from all context lengths, should help most for long n, where the model now trusts a context seen only once.
+- **More data.** Accuracy stops improving past n ≈ 5 because long contexts are rarely seen in only 145k training lines. More projects would push that point further out, especially for the AST model, whose counts are split across 17 scopes.
+- **Use the current file.** Most wrong suggestions are names from the training projects. A cache model that also counts the tokens of the file being edited would suggest the user's own names.
+- **Smarter decoding.** Suggestions are built greedily, one most-likely token at a time. Beam search, or stopping when the model is unsure, would give shorter suggestions that are more often fully right.
+- **Neural models.** A small transformer or LSTM over the same tokens would capture longer context without the sparsity problem, at a much higher training cost.
+
+## Known issues and limitations
+
+**Bugs:** no open bugs. Fixed during the project:
+- [#9](https://github.com/amanwaseem/mini-copilot/issues/9): the AST model emitted syntax-breaking tokens when no candidate passed its filter (validity 63–68%). Fixed: it now stops instead (validity 100%), with a regression test (`test_ast_stops_when_every_candidate_is_invalid`).
+
+**Limitations** (from the evaluation and [coding experience](docs/coding_experience.md)):
+- **Suggestions mid-word.** The word and AST models also suggest while the cursor is halfway through a name and predict as if the name were finished. These suggestions (30–38% of all shown) were never right.
+- **Placeholder literals.** Strings and numbers are collapsed to `<STR>` and `<NUM>` in training, so suggestions show `""` and `0` instead of real values.
+- **Memorized training code.** With long contexts the models sometimes repeat whole lines from the training projects (test names, project-specific variables), because many training files are test suites.
+- **Indentation.** A suggestion that starts a new line does not always keep the indentation of the current block.
+- **Long suggestions.** Up to 6 tokens are suggested, but one wrong token makes the whole suggestion unusable, so few are accepted as a whole (4% for the word model).
+- **Editor screenshots** in `copilot.editor_replay --screenshots` work only on macOS (they use `screencapture`); the replay itself works everywhere tkinter does.
 
 ## Libraries
 
